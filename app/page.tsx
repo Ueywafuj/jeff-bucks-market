@@ -59,14 +59,15 @@ export default function Home() {
 
   useEffect(() => {
     if (!supabase || !session) return;
-    const channel = supabase.channel("classroom-market")
+    const client = supabase;
+    const channel = client.channel("classroom-market")
       .on("postgres_changes", { event: "*", schema: "public", table: "teachers" }, () => { void loadData(); })
       .on("postgres_changes", { event: "*", schema: "public", table: "market_state" }, () => { void loadData(); })
       .on("postgres_changes", { event: "*", schema: "public", table: "positions", filter: `user_id=eq.${session.user.id}` }, () => { void loadData(); })
       .on("postgres_changes", { event: "*", schema: "public", table: "profiles", filter: `user_id=eq.${session.user.id}` }, () => { void loadData(); })
       .on("postgres_changes", { event: "*", schema: "public", table: "transactions", filter: `user_id=eq.${session.user.id}` }, () => { void loadData(); })
       .subscribe();
-    return () => { void supabase.removeChannel(channel); };
+    return () => { void client.removeChannel(channel); };
   }, [session, loadData]);
 
   const activeTeachers = useMemo(() => teachers.filter((teacher) => teacher.active), [teachers]);
@@ -155,7 +156,7 @@ export default function Home() {
 
   if (!session) return <main className="setup"><div className="setup-card"><div className="brand-mark">JB</div><p className="eyebrow">CLASSROOM MARKET</p><h1>Jeff Bucks</h1><p className="muted">A shared classroom market. Trade with classroom currency.</p><form className="auth-form" onSubmit={(e) => void auth(e, "signin")}><label>Email<input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></label><label>Password<input type="password" required minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} /></label><button className="primary wide" disabled={busy}>Sign in</button></form><details><summary>New student? Create an account</summary><form className="auth-form" onSubmit={(e) => void auth(e, "signup")}><label>Your name<input required value={name} onChange={(e) => setName(e.target.value)} /></label><label>Email<input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></label><label>Password<input type="password" required minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} /></label><button className="secondary wide" disabled={busy}>Create account</button></form></details>{message && <p className="notice">{message}</p>}<p className="hint">Classroom credits only. No real money or real investments.</p></div></main>;
 
-  return <main className="app-shell"><header className="topbar"><a className="brand" href="#"><span className="brand-mark small">JB</span><span>Jeff Bucks<span className="brand-sub">CLASSROOM MARKET</span></span></a><nav><button className={tab === "market" ? "nav active" : "nav"} onClick={() => setTab("market")}>Market</button><button className={tab === "portfolio" ? "nav active" : "nav"} onClick={() => setTab("portfolio")}>My portfolio</button>{profile?.role === "admin" && <button className={tab === "admin" ? "nav active" : "nav"} onClick={() => setTab("admin")}>Admin</button>}</nav><div className="account"><span>{profile?.display_name || session.user.email}</span><button className="text-button" onClick={() => void supabase.auth.signOut()}>Sign out</button></div></header>
+  return <main className="app-shell"><header className="topbar"><a className="brand" href="#"><span className="brand-mark small">JB</span><span>Jeff Bucks<span className="brand-sub">CLASSROOM MARKET</span></span></a><nav><button className={tab === "market" ? "nav active" : "nav"} onClick={() => setTab("market")}>Market</button><button className={tab === "portfolio" ? "nav active" : "nav"} onClick={() => setTab("portfolio")}>My portfolio</button>{profile?.role === "admin" && <button className={tab === "admin" ? "nav active" : "nav"} onClick={() => setTab("admin")}>Admin</button>}</nav><div className="account"><span>{profile?.display_name || session.user.email}</span><button className="text-button" onClick={() => void supabase!.auth.signOut()}>Sign out</button></div></header>
     <section className="welcome"><div><p className="eyebrow">YOUR CLASSROOM WALLET</p><h1>Good to see you, {profile?.display_name?.split(" ")[0] || "investor"}.</h1><p className="muted">Explore the market and make your next move.</p></div><div className="balance-box"><span>Available balance</span><strong>{money(Number(profile?.balance || 0))}</strong></div></section>
     {message && <button className="notice dismiss" onClick={() => setMessage("")}>{message} <span>×</span></button>}
 
