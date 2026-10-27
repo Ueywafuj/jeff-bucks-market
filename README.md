@@ -1,6 +1,6 @@
 # Jeff Bucks Market
 
-A small classroom simulation built with Next.js and Supabase. Students can create an account, receive manually approved Jeff Bucks awards, trade teacher shares, invest in D.Coin, and see shared market updates. It does not use real money or real market data.
+A small classroom simulation built with Next.js and Supabase. Students can create an account, receive manually approved Jeff Bucks awards, trade teacher shares, view the D.Coin market index, and see shared market updates. It does not use real money or real market data.
 
 ## 1. Connect the existing Supabase project
 
@@ -8,7 +8,7 @@ A small classroom simulation built with Next.js and Supabase. Students can creat
    Then run `supabase/admin_controls.sql` in the SQL Editor to enable admin price and market-listing controls.
    Run `supabase/remove_bucks.sql` as well to enable admin Jeff Bucks deductions.
    Run `supabase/delete_teacher.sql` to enable permanent deletion for unused teacher stocks.
-   Finally, run `supabase/stock_liquidation.sql` so removals refund current holders automatically. After appointing your first admin, run `supabase/user_admin_and_profiles.sql` to enable user controls, profile customization, and lower-level admins. This converts existing admins into overall admins.
+   Finally, run `supabase/stock_liquidation.sql` so removals refund current holders automatically. After appointing your first admin, run `supabase/user_admin_and_profiles.sql` to enable user controls, profile customization, and lower-level admins. This converts existing admins into overall admins. Then run `supabase/trade_slippage_remove_dcoin.sql` to make D.Coin read-only and update trade pricing; any existing D.Coin holdings are refunded at the index value.
 2. In **Project Settings → API Keys**, copy the project URL and the **publishable** key. Do not use a secret/service-role key in this website.
 3. Copy `.env.example` to `.env.local` and fill in those two values.
 4. Run `npm install` then `npm run dev`; open the local address shown by Next.js.
@@ -23,8 +23,8 @@ Import this folder as a new Vercel project. Add `NEXT_PUBLIC_SUPABASE_URL` and `
 
 ## How the MVP works
 
-- Teacher stocks start at the admin-set price. Each whole share bought raises its quote by 0.5%; each share sold lowers it by 0.5%, with a JB 0.10 floor. Trades execute at the price before the move.
-- D.Coin is a tradable classroom asset. Its quote is JB 100 times the average current-to-starting price ratio of active teacher stocks. It rises and falls with the teacher market; buying D.Coin does not change the index.
+- Teacher stocks start at the admin-set price. Each whole share bought raises its quote by 0.5%; each share sold lowers it by 0.5%, with a JB 0.10 floor. Trades execute at the post-trade quote, so each trade includes the price movement it causes. D.Coin is a read-only market index, not an investable asset.
+- D.Coin is a read-only classroom index. Its quote is JB 100 times the average current-to-starting price ratio of active teacher stocks.
 - Supabase database functions apply trades and awards atomically. Row Level Security blocks direct browser edits to balances, holdings, transactions, and prices.
 - Supabase Realtime refreshes market quotes for signed-in users. Personal balances and activity refresh for the affected account.
 

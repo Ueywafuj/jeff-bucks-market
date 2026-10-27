@@ -100,6 +100,7 @@ declare
   v_user uuid := auth.uid();
   v_balance numeric(12,2);
   v_price numeric(12,2);
+  v_execution_price numeric(12,2);
   v_total numeric(12,2);
   v_new_price numeric(12,2);
   v_position numeric(12,2);
@@ -108,43 +109,46 @@ declare
 begin
   if v_user is null then raise exception 'Please sign in first.'; end if;
   if p_side not in ('buy','sell') then raise exception 'Choose buy or sell.'; end if;
-  if p_quantity is null or p_quantity <= 0 or p_quantity > 10000 or p_quantity <> trunc(p_quantity) then raise exception 'Enter a whole number of shares between 1 and 10000.'; end if;
+  if p_quantity is null or p_quantity <= 0 or p_quantity > 10000 or p_quantity <> trunc(p_quantity) then
+    raise exception 'Enter a whole number of shares between 1 and 10000.';
+  end if;
+  if upper(trim(coalesce(p_asset_code,''))) = 'DCOIN' then
+    raise exception 'D.Coin is the read-only classroom market index and cannot be traded.';
+  end if;
 
   select * into v_state from public.market_state where id = 1 for update;
   if not v_state.trading_open then raise exception 'Trading is paused by the administrator.'; end if;
   select balance into v_balance from public.profiles where user_id = v_user for update;
   if not found then raise exception 'Account profile is not ready. Please refresh.'; end if;
+  select * into v_teacher from public.teachers where id::text = p_asset_code and active for update;
+  if not found then raise exception 'That teacher stock is unavailable.'; end if;
+  v_price := v_teacher.price;
+  select quantity into v_position from public.positions
+    where user_id = v_user and asset_code = upper(p_asset_code) for update;
+  v_position := coalesce(v_position,0);
 
-  if upper(p_asset_code) = 'DCOIN' then
-    v_price := public.current_dcoin_price();
-  else
-    select * into v_teacher from public.teachers where id::text = p_asset_code and active for update;
-    if not found then raise exception 'That teacher stock is unavailable.'; end if;
-    v_price := v_teacher.price;
-  end if;
-
-  v_total := round(v_price * p_quantity, 2);
-  select quantity into v_position from public.positions where user_id = v_user and asset_code = upper(p_asset_code) for update;
-  v_position := coalesce(v_position, 0);
   if p_side = 'buy' then
-    if v_balance < v_total then raise exception 'Not enough Jeff Bucks for this purchase.'; end if;
+    v_new_price := greatest(0.10,round(v_price * power(1.005,p_quantity),2));
+    v_execution_price := v_new_price;
+    v_total := round(v_execution_price * p_quantity,2);
+    if v_balance < v_total then raise exception 'Not enough Jeff Bucks for this purchase at the post-trade price.'; end if;
     update public.profiles set balance = balance - v_total where user_id = v_user;
-    insert into public.positions(user_id, asset_code, quantity) values (v_user, upper(p_asset_code), p_quantity)
-    on conflict (user_id, asset_code) do update set quantity = public.positions.quantity + excluded.quantity;
+    insert into public.positions(user_id,asset_code,quantity) values(v_user,upper(p_asset_code),p_quantity)
+      on conflict(user_id,asset_code) do update set quantity = public.positions.quantity + excluded.quantity;
   else
     if v_position < p_quantity then raise exception 'You do not own enough to sell that amount.'; end if;
+    v_new_price := greatest(0.10,round(v_price * power(1.005,-p_quantity),2));
+    v_execution_price := v_new_price;
+    v_total := round(v_execution_price * p_quantity,2);
     update public.profiles set balance = balance + v_total where user_id = v_user;
-    update public.positions set quantity = quantity - p_quantity where user_id = v_user and asset_code = upper(p_asset_code);
+    update public.positions set quantity = quantity - p_quantity
+      where user_id = v_user and asset_code = upper(p_asset_code);
   end if;
 
-  -- Each whole teacher share traded moves its price by 0.5%, with a $0.10 floor.
-  if upper(p_asset_code) <> 'DCOIN' then
-    v_new_price := greatest(0.10, round(v_price * power(1.005, case when p_side = 'buy' then p_quantity else -p_quantity end), 2));
-    update public.teachers set price = v_new_price where id = v_teacher.id;
-  end if;
-  insert into public.transactions(user_id, asset_code, side, quantity, unit_price, total)
-  values (v_user, upper(p_asset_code), p_side, p_quantity, v_price, v_total);
-  return jsonb_build_object('ok', true, 'unit_price', v_price, 'total', v_total, 'new_price', v_new_price);
+  update public.teachers set price = v_new_price where id = v_teacher.id;
+  insert into public.transactions(user_id,asset_code,side,quantity,unit_price,total)
+    values(v_user,upper(p_asset_code),p_side,p_quantity,v_execution_price,v_total);
+  return jsonb_build_object('ok',true,'unit_price',v_execution_price,'total',v_total,'new_price',v_new_price);
 end;
 $$;
 

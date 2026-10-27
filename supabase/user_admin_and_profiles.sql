@@ -111,13 +111,10 @@ begin
   if not exists(select 1 from public.profiles where user_id = p_user_id and role <> 'superadmin') then
     raise exception 'That account was not found or is an overall admin.';
   end if;
-  if v_code = 'DCOIN' then
-    v_price := public.current_dcoin_price(); v_name := 'D.Coin';
-  else
-    select upper(id::text), name, price into v_code,v_name,v_price
-      from public.teachers where upper(id::text) = v_code;
-    if not found then raise exception 'Choose a valid teacher stock.'; end if;
-  end if;
+  if v_code = 'DCOIN' then raise exception 'D.Coin is a read-only index and cannot be held.'; end if;
+  select upper(id::text), name, price into v_code,v_name,v_price
+    from public.teachers where upper(id::text) = v_code;
+  if not found then raise exception 'Choose a valid teacher stock.'; end if;
   select quantity into v_old from public.positions where user_id = p_user_id and asset_code = v_code for update;
   v_old := coalesce(v_old,0);
   v_delta := v_quantity - v_old;
