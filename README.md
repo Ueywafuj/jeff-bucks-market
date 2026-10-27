@@ -1,0 +1,33 @@
+# Jeff Bucks Market
+
+A small classroom simulation built with Next.js and Supabase. Students can create an account, receive manually approved Jeff Bucks awards, trade teacher shares, invest in D.Coin, and see shared market updates. It does not use real money or real market data.
+
+## 1. Connect the existing Supabase project
+
+1. In Supabase, open **SQL Editor**, paste `supabase/schema.sql`, and run it.
+   Then run `supabase/admin_controls.sql` in the SQL Editor to enable admin price and market-listing controls.
+   Run `supabase/remove_bucks.sql` as well to enable admin Jeff Bucks deductions.
+   Run `supabase/delete_teacher.sql` to enable permanent deletion for unused teacher stocks.
+   Finally, run `supabase/stock_liquidation.sql` so removals refund current holders automatically.
+2. In **Project Settings → API Keys**, copy the project URL and the **publishable** key. Do not use a secret/service-role key in this website.
+3. Copy `.env.example` to `.env.local` and fill in those two values.
+4. Run `npm install` then `npm run dev`; open the local address shown by Next.js.
+5. Create your own login first. In Supabase SQL Editor, run the final one-time admin update in `supabase/schema.sql`, replacing `YOUR_EMAIL_HERE` with your email.
+6. In the app's **Admin** tab, add the teacher stocks and award Jeff Bucks to student accounts. The two sample stocks can be ignored or deleted in SQL.
+
+New accounts start at 0 Jeff Bucks so awards stay teacher controlled. If Supabase email confirmation is enabled, students confirm their email before signing in.
+
+## 2. Put it on Vercel
+
+Import this folder as a new Vercel project. Add `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` under **Project Settings → Environment Variables**, then deploy. Redeploy after changing environment variables. Keep the service-role/secret key out of Vercel's browser-exposed `NEXT_PUBLIC_` variables.
+
+## How the MVP works
+
+- Teacher stocks start at the admin-set price. Each whole share bought raises its quote by 0.5%; each share sold lowers it by 0.5%, with a JB 0.10 floor. Trades execute at the price before the move.
+- D.Coin is a tradable classroom asset. Its quote is JB 100 times the average current-to-starting price ratio of active teacher stocks. It rises and falls with the teacher market; buying D.Coin does not change the index.
+- Supabase database functions apply trades and awards atomically. Row Level Security blocks direct browser edits to balances, holdings, transactions, and prices.
+- Supabase Realtime refreshes market quotes for signed-in users. Personal balances and activity refresh for the affected account.
+
+## Before inviting students
+
+Review Supabase **Authentication → URL Configuration** and set the deployed Vercel domain as the Site URL/allowed redirect URL. Keep account recovery enabled for your chosen login method. Check your school's policies before collecting student email addresses, and use school-approved accounts.
