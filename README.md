@@ -8,12 +8,12 @@ A small classroom simulation built with Next.js and Supabase. Students can creat
    Then run `supabase/admin_controls.sql` in the SQL Editor to enable admin price and market-listing controls.
    Run `supabase/remove_bucks.sql` as well to enable admin Jeff Bucks deductions.
    Run `supabase/delete_teacher.sql` to enable permanent deletion for unused teacher stocks.
-   Finally, run `supabase/stock_liquidation.sql` so removals refund current holders automatically.
+   Finally, run `supabase/stock_liquidation.sql` so removals refund current holders automatically. After appointing your first admin, run `supabase/user_admin_and_profiles.sql` to enable user controls, profile customization, and lower-level admins. This converts existing admins into overall admins.
 2. In **Project Settings → API Keys**, copy the project URL and the **publishable** key. Do not use a secret/service-role key in this website.
 3. Copy `.env.example` to `.env.local` and fill in those two values.
 4. Run `npm install` then `npm run dev`; open the local address shown by Next.js.
 5. Create your own login first. In Supabase SQL Editor, run the final one-time admin update in `supabase/schema.sql`, replacing `YOUR_EMAIL_HERE` with your email.
-6. In the app's **Admin** tab, add the teacher stocks and award Jeff Bucks to student accounts. The two sample stocks can be ignored or deleted in SQL.
+6. In the app's **Admin** tab, add teacher stocks, award Jeff Bucks, edit accounts, and manage holdings. Overall admins can appoint regular admins in the app; appoint overall admins only in Supabase by setting their profile role to `superadmin`.
 
 New accounts start at 0 Jeff Bucks so awards stay teacher controlled. If Supabase email confirmation is enabled, students confirm their email before signing in.
 
@@ -31,3 +31,4 @@ Import this folder as a new Vercel project. Add `NEXT_PUBLIC_SUPABASE_URL` and `
 ## Before inviting students
 
 Review Supabase **Authentication → URL Configuration** and set the deployed Vercel domain as the Site URL/allowed redirect URL. Keep account recovery enabled for your chosen login method. Check your school's policies before collecting student email addresses, and use school-approved accounts.
+

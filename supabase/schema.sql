@@ -210,5 +210,5 @@ do $$ begin
   alter publication supabase_realtime add table public.transactions;
 exception when duplicate_object then null; when undefined_object then null; end $$;
 
--- After creating your account in the app, run this once in SQL Editor to make your account admin:
--- update public.profiles set role = 'admin' where lower(email) = lower('YOUR_EMAIL_HERE');
+-- After running user_admin_and_profiles.sql, grant overall admin access in SQL Editor:
+-- update public.profiles set role = 'superadmin' where lower(email) = lower('YOUR_EMAIL_HERE');
