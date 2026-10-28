@@ -23,9 +23,16 @@ begin
   if p_email is null or v_amount is null or v_amount <= 0 or v_amount > 100000 then
     raise exception 'Enter a valid student email and an amount above zero.';
   end if;
-  select user_id into v_target from public.profiles
-    where lower(email) = lower(trim(p_email)) and role = 'student';
-  if v_target is null then raise exception 'No student account found with that email.'; end if;
+  if v_actor_role = 'teacher' then
+    select user_id into v_target from public.profiles
+      where lower(email) = lower(trim(p_email)) and role = 'student';
+  else
+    select user_id into v_target from public.profiles
+      where lower(email) = lower(trim(p_email)) and role in ('student','admin','superadmin');
+  end if;
+  if v_target is null then
+    raise exception 'No eligible account found with that email. Teachers can only award students.';
+  end if;
   update public.profiles set balance = balance + v_amount where user_id = v_target;
   insert into public.transactions(user_id, asset_code, side, quantity, unit_price, total, note)
     values (v_target, 'JB', 'award', 0, 0, v_amount, left(coalesce(p_note,'Classroom award'), 240));
@@ -272,7 +279,9 @@ declare
 begin
   if v_user is null then raise exception 'Please sign in first.'; end if;
   select role into v_role from public.profiles where user_id = v_user;
-  if v_role is distinct from 'student' then raise exception 'Only student accounts can buy prizes.'; end if;
+  if v_role is null or v_role = 'teacher' then
+    raise exception 'Teacher accounts cannot buy prizes.';
+  end if;
   if p_quantity is null or p_quantity < 1 or p_quantity > 1000 then
     raise exception 'Choose a whole number from 1 to 1,000.';
   end if;
@@ -304,8 +313,8 @@ begin
   if p_quantity is null or p_quantity < 1 or p_quantity > 1000 then
     raise exception 'Choose a whole number from 1 to 1,000.';
   end if;
-  if not exists(select 1 from public.profiles where user_id = p_user_id and role = 'student') then
-    raise exception 'Prizes can only be redeemed from a student account.';
+  if not exists(select 1 from public.profiles where user_id = p_user_id and role <> 'teacher') then
+    raise exception 'A teacher account cannot hold or redeem prizes.';
   end if;
   select name,price into v_name,v_price from public.prizes where id = p_prize_id;
   if not found then raise exception 'That prize was not found.'; end if;
