@@ -1,13 +1,16 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
 
-type Profile = { user_id: string; display_name: string; role: "student" | "admin" | "superadmin"; balance: number; avatar_color: string };
-type UserAccount = { user_id: string; display_name: string; email: string | null; role: "student" | "admin" | "superadmin"; balance: number; avatar_color: string };
+type Role = "student" | "teacher" | "admin" | "superadmin";
+type Profile = { user_id: string; display_name: string; role: Role; balance: number; avatar_color: string };
+type UserAccount = { user_id: string; display_name: string; email: string | null; role: Role; balance: number; avatar_color: string };
 type Teacher = { id: string; name: string; symbol: string; price: number; base_price: number; active: boolean };
+type Prize = { id: string; name: string; price: number; active: boolean };
 type Position = { asset_code: string; quantity: number };
+type PrizeHolding = { user_id: string; prize_id: string; quantity: number };
 type Tx = { id: number; asset_code: string; side: string; quantity: number; unit_price: number; total: number; created_at: string; note: string | null };
 const money = (n: number) => `JB ${Number(n || 0).toFixed(2)}`;
 
@@ -15,7 +18,9 @@ export default function Home() {
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [teachers, setTeachers] = useState<Teacher[]>([]);
+  const [prizes, setPrizes] = useState<Prize[]>([]);
   const [positions, setPositions] = useState<Position[]>([]);
+  const [prizeHoldings, setPrizeHoldings] = useState<PrizeHolding[]>([]);
   const [transactions, setTransactions] = useState<Tx[]>([]);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -23,6 +28,7 @@ export default function Home() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [tab, setTab] = useState<"market" | "portfolio" | "profile" | "admin">("market");
+  const tabInitialized = useRef(false);
   const [users, setUsers] = useState<UserAccount[]>([]);
   const [userPositions, setUserPositions] = useState<(Position & { user_id: string })[]>([]);
   const [profileName, setProfileName] = useState("");
@@ -30,6 +36,7 @@ export default function Home() {
   const [userNameEdits, setUserNameEdits] = useState<Record<string, string>>({});
   const [userBalanceEdits, setUserBalanceEdits] = useState<Record<string, string>>({});
   const [userHoldingEdits, setUserHoldingEdits] = useState<Record<string, string>>({});
+  const [userRoleEdits, setUserRoleEdits] = useState<Record<string, Role>>({});
   const [awardEmail, setAwardEmail] = useState("");
   const [awardAmount, setAwardAmount] = useState("10");
   const [awardNote, setAwardNote] = useState("");
@@ -41,31 +48,47 @@ export default function Home() {
   const [teacherPrice, setTeacherPrice] = useState("10");
   const [adminPrices, setAdminPrices] = useState<Record<string, string>>({});
   const [tradeAmounts, setTradeAmounts] = useState<Record<string, string>>({});
+  const [prizeName, setPrizeName] = useState("");
+  const [prizePrice, setPrizePrice] = useState("10");
+  const [prizeAmounts, setPrizeAmounts] = useState<Record<string, string>>({});
 
   const loadData = useCallback(async () => {
     if (!supabase || !session?.user) return;
-    const [p, t, h, x] = await Promise.all([
+    const [p, t, h, x, prizeRows, ownPrizeRows] = await Promise.all([
       supabase.from("profiles").select("user_id,display_name,role,balance,avatar_color").eq("user_id", session.user.id).single(),
       supabase.from("teachers").select("id,name,symbol,price,base_price,active").order("name"),
       supabase.from("positions").select("asset_code,quantity").eq("user_id", session.user.id),
       supabase.from("transactions").select("id,asset_code,side,quantity,unit_price,total,created_at,note").eq("user_id", session.user.id).order("created_at", { ascending: false }).limit(20),
+      supabase.from("prizes").select("id,name,price,active").order("name"),
+      supabase.from("prize_holdings").select("user_id,prize_id,quantity").eq("user_id", session.user.id),
     ]);
     if (p.data) {
       const currentProfile = p.data as Profile;
       setProfile(currentProfile); setProfileName(currentProfile.display_name || "");
       setProfileColor(currentProfile.avatar_color || "#216a51");
-      if (currentProfile.role !== "student") {
+      if (!tabInitialized.current) {
+        setTab(currentProfile.role === "teacher" ? "admin" : "market");
+        tabInitialized.current = true;
+      }
+      if (currentProfile.role === "admin" || currentProfile.role === "superadmin") {
         const [userRows, positionRows] = await Promise.all([
           supabase.from("profiles").select("user_id,display_name,email,role,balance,avatar_color").order("display_name"),
           supabase.from("positions").select("user_id,asset_code,quantity"),
         ]);
         if (userRows.data) setUsers(userRows.data as UserAccount[]);
+        const { data: prizePositionRows } = await supabase.from("prize_holdings").select("user_id,prize_id,quantity");
         if (positionRows.data) setUserPositions(positionRows.data as (Position & { user_id: string })[]);
+        if (prizePositionRows) setPrizeHoldings(prizePositionRows as PrizeHolding[]);
       } else { setUsers([]); setUserPositions([]); }
     }
     if (t.data) setTeachers(t.data as Teacher[]);
     if (h.data) setPositions(h.data as Position[]);
     if (x.data) setTransactions(x.data as Tx[]);
+    if (prizeRows.data) setPrizes(prizeRows.data as Prize[]);
+    if (ownPrizeRows.data) setPrizeHoldings((current) => {
+      const admins = current.filter((holding) => holding.user_id !== session.user.id);
+      return [...admins, ...(ownPrizeRows.data as PrizeHolding[])];
+    });
   }, [session]);
 
   useEffect(() => {
@@ -82,8 +105,10 @@ export default function Home() {
     const client = supabase;
     const channel = client.channel("classroom-market")
       .on("postgres_changes", { event: "*", schema: "public", table: "teachers" }, () => { void loadData(); })
+      .on("postgres_changes", { event: "*", schema: "public", table: "prizes" }, () => { void loadData(); })
       .on("postgres_changes", { event: "*", schema: "public", table: "market_state" }, () => { void loadData(); })
       .on("postgres_changes", { event: "*", schema: "public", table: "positions" }, () => { void loadData(); })
+      .on("postgres_changes", { event: "*", schema: "public", table: "prize_holdings" }, () => { void loadData(); })
       .on("postgres_changes", { event: "*", schema: "public", table: "profiles" }, () => { void loadData(); })
       .on("postgres_changes", { event: "*", schema: "public", table: "transactions", filter: `user_id=eq.${session.user.id}` }, () => { void loadData(); })
       .subscribe();
@@ -93,6 +118,7 @@ export default function Home() {
   const activeTeachers = useMemo(() => teachers.filter((teacher) => teacher.active), [teachers]);
   const dcoinPrice = useMemo(() => activeTeachers.length ? activeTeachers.reduce((sum, t) => sum + Number(t.price) / Number(t.base_price), 0) / activeTeachers.length * 100 : 100, [activeTeachers]);
   const held = (code: string) => Number(positions.find((p) => p.asset_code.toLowerCase() === code.toLowerCase())?.quantity || 0);
+  const prizeCount = (prizeId: string, userId = session?.user.id) => Number(prizeHoldings.find((holding) => holding.prize_id === prizeId && holding.user_id === userId)?.quantity || 0);
   const assetName = (code: string) => code.toUpperCase() === "DCOIN" ? "D.Coin" : teachers.find((teacher) => teacher.id.toLowerCase() === code.toLowerCase())?.name || code;
 
   async function auth(e: FormEvent, mode: "signin" | "signup") {
@@ -115,21 +141,21 @@ export default function Home() {
   async function saveManagedUser(user: UserAccount) {
     if (!supabase) return;
     setBusy(true); setMessage("");
-    const [nameResult, balanceResult] = await Promise.all([
-      supabase.rpc("admin_set_user_name", { p_user_id: user.user_id, p_display_name: userNameEdits[user.user_id] ?? user.display_name }),
-      supabase.rpc("admin_set_user_balance", { p_user_id: user.user_id, p_balance: Number(userBalanceEdits[user.user_id] ?? user.balance), p_note: "Updated by classroom administrator" }),
-    ]);
+    const nameResult = await supabase.rpc("admin_set_user_name", { p_user_id: user.user_id, p_display_name: userNameEdits[user.user_id] ?? user.display_name });
+    const balanceResult = user.role !== "teacher"
+      ? await supabase.rpc("admin_set_user_balance", { p_user_id: user.user_id, p_balance: Number(userBalanceEdits[user.user_id] ?? user.balance), p_note: "Updated by classroom administrator" })
+      : { error: null };
     setMessage(nameResult.error?.message || balanceResult.error?.message || user.display_name + "'s account was updated.");
     await loadData(); setBusy(false);
   }
 
-  async function changeManagedRole(user: UserAccount) {
+  async function saveManagedRole(user: UserAccount) {
     if (!supabase) return;
-    const nextRole = user.role === "admin" ? "student" : "admin";
-    if (!window.confirm((nextRole === "admin" ? "Give " : "Remove ") + user.display_name + " administrator access?")) return;
+    const nextRole = userRoleEdits[user.user_id] ?? user.role;
+    if (!window.confirm(`Set ${user.display_name}'s role to ${nextRole}?`)) return;
     setBusy(true); setMessage("");
     const { error } = await supabase.rpc("admin_set_user_role", { p_user_id: user.user_id, p_role: nextRole });
-    setMessage(error?.message || (user.display_name + " is now " + (nextRole === "admin" ? "an administrator." : "a student.")));
+    setMessage(error?.message || `${user.display_name}'s role was updated to ${nextRole}.`);
     await loadData(); setBusy(false);
   }
 
@@ -174,6 +200,40 @@ export default function Home() {
     setMessage(error?.message || "Teacher stock added."); setTeacherName(""); setTeacherSymbol(""); await loadData(); setBusy(false);
   }
 
+  async function buyPrize(prize: Prize) {
+    if (!supabase) return;
+    const quantity = Number(prizeAmounts[prize.id] || 1);
+    setBusy(true); setMessage("");
+    const { error } = await supabase.rpc("purchase_prize", { p_prize_id: prize.id, p_quantity: quantity });
+    setMessage(error?.message || `Bought ${quantity} ${prize.name}${quantity === 1 ? "" : "s"}.`);
+    await loadData(); setBusy(false);
+  }
+
+  async function addPrize(e: FormEvent) {
+    e.preventDefault(); if (!supabase) return;
+    setBusy(true); setMessage("");
+    const { error } = await supabase.rpc("admin_add_prize", { p_name: prizeName, p_price: Number(prizePrice) });
+    setMessage(error?.message || "Prize added to the market."); setPrizeName(""); await loadData(); setBusy(false);
+  }
+
+  async function setPrizeActive(prize: Prize, active: boolean) {
+    if (!supabase) return;
+    if (!active && !window.confirm(`Remove ${prize.name} from the student market? Students who already own it will keep it.`)) return;
+    setBusy(true); setMessage("");
+    const { error } = await supabase.rpc("admin_set_prize_active", { p_prize_id: prize.id, p_active: active });
+    setMessage(error?.message || `${prize.name} ${active ? "returned to" : "removed from"} the market.`);
+    await loadData(); setBusy(false);
+  }
+
+  async function redeemPrize(user: UserAccount, prize: Prize) {
+    if (!supabase || prizeCount(prize.id, user.user_id) < 1) return;
+    if (!window.confirm(`Mark one ${prize.name} as redeemed in real life for ${user.display_name}? This removes it from their portfolio without refunding Jeff Bucks.`)) return;
+    setBusy(true); setMessage("");
+    const { error } = await supabase.rpc("admin_redeem_prize", { p_user_id: user.user_id, p_prize_id: prize.id, p_quantity: 1 });
+    setMessage(error?.message || `One ${prize.name} marked redeemed for ${user.display_name}.`);
+    await loadData(); setBusy(false);
+  }
+
   async function saveTeacherPrice(teacher: Teacher) {
     if (!supabase) return;
     setBusy(true); setMessage("");
@@ -215,24 +275,25 @@ export default function Home() {
 
   if (!session) return <main className="setup"><div className="setup-card"><div className="brand-mark">JB</div><p className="eyebrow">CLASSROOM MARKET</p><h1>Jeff Bucks</h1><p className="muted">A shared classroom market. Trade with classroom currency.</p><form className="auth-form" onSubmit={(e) => void auth(e, "signin")}><label>Email<input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></label><label>Password<input type="password" required minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} /></label><button className="primary wide" disabled={busy}>Sign in</button></form><details><summary>New student? Create an account</summary><form className="auth-form" onSubmit={(e) => void auth(e, "signup")}><label>Your name<input required value={name} onChange={(e) => setName(e.target.value)} /></label><label>Email<input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></label><label>Password<input type="password" required minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} /></label><button className="secondary wide" disabled={busy}>Create account</button></form></details>{message && <p className="notice">{message}</p>}<p className="hint">Classroom credits only. No real money or real investments.</p></div></main>;
 
-  return <main className="app-shell"><header className="topbar"><a className="brand" href="#"><span className="brand-mark small">JB</span><span>Jeff Bucks<span className="brand-sub">CLASSROOM MARKET</span></span></a><nav><button className={tab === "market" ? "nav active" : "nav"} onClick={() => setTab("market")}>Market</button><button className={tab === "portfolio" ? "nav active" : "nav"} onClick={() => setTab("portfolio")}>My portfolio</button>{profile?.role !== "student" && <button className={tab === "admin" ? "nav active" : "nav"} onClick={() => setTab("admin")}>Admin</button>}<button className={tab === "profile" ? "nav active" : "nav"} onClick={() => setTab("profile")}>Profile</button></nav><div className="account"><span className="avatar" style={{ backgroundColor: profile?.avatar_color || "#216a51" }}>{(profile?.display_name || "?").slice(0,1).toUpperCase()}</span><span>{profile?.display_name || session.user.email}</span><button className="text-button" onClick={() => void supabase!.auth.signOut()}>Sign out</button></div></header>
-    <section className="welcome"><div><p className="eyebrow">YOUR CLASSROOM WALLET</p><h1>Good to see you, {profile?.display_name?.split(" ")[0] || "investor"}.</h1><p className="muted">Explore the market and make your next move.</p></div><div className="balance-box"><span>Available balance</span><strong>{money(Number(profile?.balance || 0))}</strong></div></section>
+  const isTeacher = profile?.role === "teacher";
+  const isAdmin = profile?.role === "admin" || profile?.role === "superadmin";
+  const visiblePrizes = prizes.filter((prize) => prize.active);
+  const ownedPrizeCount = prizeHoldings.filter((holding) => holding.user_id === session.user.id && Number(holding.quantity) > 0).reduce((sum, holding) => sum + Number(holding.quantity), 0);
+  return <main className="app-shell">
+    <header className="topbar"><a className="brand" href="#"><span className="brand-mark small">JB</span><span>Jeff Bucks<span className="brand-sub">CLASSROOM MARKET</span></span></a><nav>{!isTeacher && <><button className={tab === "market" ? "nav active" : "nav"} onClick={() => setTab("market")}>Market</button><button className={tab === "portfolio" ? "nav active" : "nav"} onClick={() => setTab("portfolio")}>My portfolio</button><button className={tab === "profile" ? "nav active" : "nav"} onClick={() => setTab("profile")}>Profile</button></>}{(isAdmin || isTeacher) && <button className={tab === "admin" ? "nav active" : "nav"} onClick={() => setTab("admin")}>{isTeacher ? "Add JB" : "Admin"}</button>}</nav><div className="account"><span className="avatar" style={{ backgroundColor: profile?.avatar_color || "#216a51" }}>{(profile?.display_name || "?").slice(0,1).toUpperCase()}</span><span>{profile?.display_name || session.user.email}</span><button className="text-button" onClick={() => void supabase!.auth.signOut()}>Sign out</button></div></header>
+    <section className="welcome"><div><p className="eyebrow">{isTeacher ? "TEACHER CONTROLS" : "YOUR CLASSROOM WALLET"}</p><h1>Good to see you, {profile?.display_name?.split(" ")[0] || "there"}.</h1><p className="muted">{isTeacher ? "Award Jeff Bucks to students for approved classroom work." : "Explore the market and make your next move."}</p></div>{!isTeacher && <div className="balance-box"><span>Available balance</span><strong>{money(Number(profile?.balance || 0))}</strong></div>}</section>
     {message && <button className="notice dismiss" onClick={() => setMessage("")}>{message} <span>×</span></button>}
-
-    {tab === "market" && <><section className="market-head"><div><p className="eyebrow">MARKET OVERVIEW</p><h2>The classroom market</h2></div><span className="live"><i /> LIVE MARKET</span></section>
+    {!isTeacher && tab === "market" && <><section className="market-head"><div><p className="eyebrow">MARKET OVERVIEW</p><h2>The classroom market</h2></div><span className="live"><i /> LIVE MARKET</span></section>
       <section className="index-card index-readonly"><div className="index-copy"><span className="coin-icon">D</span><div><span className="eyebrow">OVERALL CLASSROOM INDEX</span><h2>D.Coin</h2><p className="muted">A read-only measure of teacher-stock performance</p></div></div><div className="index-value"><span>Market index</span><strong>{money(dcoinPrice)}</strong><small>Average teacher-stock performance</small></div></section>
-      <div className="section-label"><h3>Teacher stocks</h3><span>Trade prices include the move caused by each trade</span></div>
-      <section className="stock-list">{activeTeachers.length === 0 && <p className="empty">No teacher stocks yet. An admin can add them in Admin.</p>}{activeTeachers.map((t) => { const change = (Number(t.price) / Number(t.base_price) - 1) * 100; return <article className="stock-row" key={t.id}><div className="ticker">{t.symbol.slice(0, 3)}</div><div className="stock-name"><strong>{t.name}</strong><span>{t.symbol} · {held(t.id)} shares owned</span></div><div className="change"><b className={change >= 0 ? "up" : "down"}>{change >= 0 ? "+" : ""}{change.toFixed(1)}%</b><span>since start</span></div><div className="stock-price"><strong>{money(Number(t.price))}</strong><span>per share</span></div><div className="trade-controls compact"><input aria-label={`${t.name} share quantity`} type="number" min="1" step="1" value={tradeAmounts[t.id] || "1"} onChange={(e) => setTradeAmounts({ ...tradeAmounts, [t.id]: e.target.value })} /><button className="primary" disabled={busy} onClick={() => void trade(t.id, "buy")}>Buy</button><button className="secondary" disabled={busy || held(t.id) < 1} onClick={() => void trade(t.id, "sell")}>Sell</button></div></article>; })}</section>
-      <p className="fineprint">D.Coin follows the average percentage change across active teacher stocks. Prices and balances use simulated Jeff Bucks only.</p></>}
-
-    {tab === "portfolio" && <><section className="market-head"><div><p className="eyebrow">YOUR ACCOUNT</p><h2>Portfolio & activity</h2></div></section><section className="portfolio-grid"><div className="panel"><h3>What you own</h3>{teachers.filter((t) => held(t.id) > 0).map((t) => <div className="holding-row" key={t.id}><span>{t.name}</span><strong>{held(t.id)} shares</strong><span>{money(held(t.id) * Number(t.price))}</span></div>)}{positions.filter((position) => Number(position.quantity) > 0).length === 0 && <p className="empty">Your portfolio is empty. Visit Market to make your first trade.</p>}</div><div className="panel"><h3>Recent activity</h3>{transactions.map((tx) => <div className="activity-row" key={tx.id}><span className={tx.side === "buy" || tx.side === "award" ? "dot green" : "dot amber"} /><div><strong>{tx.side === "award" ? "Jeff Bucks award" : tx.side === "deduction" ? "Jeff Bucks removed" : tx.side === "admin_adjustment" ? "Admin portfolio adjustment" : `${tx.side === "buy" ? "Bought" : "Sold"} ${assetName(tx.asset_code)}`}</strong><small>{new Date(tx.created_at).toLocaleString()} {tx.note ? `· ${tx.note}` : ""}</small></div><b>{tx.side === "admin_adjustment" ? "±" : tx.side === "sell" || tx.side === "award" ? "+" : "−"}{money(Number(tx.total))}</b></div>)}{transactions.length === 0 && <p className="empty">Your activity will appear here.</p>}</div></section></>}
-
-    {tab === "profile" && <><section className="market-head"><div><p className="eyebrow">YOUR ACCOUNT</p><h2>Customize your profile</h2></div></section><form className="panel auth-form profile-panel" onSubmit={(e) => void saveOwnProfile(e)}><label>Display name<input required minLength={2} maxLength={40} value={profileName} onChange={(e) => setProfileName(e.target.value)} /></label><fieldset className="color-picker"><legend>Profile color</legend><div>{["#216a51", "#2855a6", "#9a4f79", "#b66a20", "#586275", "#8a4e35"].map((color) => <button key={color} type="button" aria-label={"Choose " + color} className={profileColor === color ? "color-swatch selected" : "color-swatch"} style={{ backgroundColor: color }} onClick={() => setProfileColor(color)} />)}</div></fieldset><button className="primary" disabled={busy}>Save profile</button></form></>}
-
-    {tab === "admin" && profile && profile.role !== "student" && <><section className="market-head"><div><p className="eyebrow">CLASSROOM CONTROLS</p><h2>Admin</h2></div></section><section className="admin-grid"><form className="panel auth-form" onSubmit={(e) => void award(e)}><h3>Award Jeff Bucks</h3><p className="muted">Record approved classroom work as a balance award.</p><label>Student email<input type="email" required value={awardEmail} onChange={(e) => setAwardEmail(e.target.value)} /></label><label>Amount<input type="number" min="0.01" step="0.01" required value={awardAmount} onChange={(e) => setAwardAmount(e.target.value)} /></label><label>Reason<input required value={awardNote} onChange={(e) => setAwardNote(e.target.value)} placeholder="Approved classroom work" /></label><button className="primary" disabled={busy}>Award Jeff Bucks</button></form><form className="panel auth-form" onSubmit={(e) => void removeBucks(e)}><h3>Remove Jeff Bucks</h3><p className="muted">Deduct classroom currency and record the reason.</p><label>Student email<input type="email" required value={removeEmail} onChange={(e) => setRemoveEmail(e.target.value)} /></label><label>Amount<input type="number" min="0.01" step="0.01" required value={removeAmount} onChange={(e) => setRemoveAmount(e.target.value)} /></label><label>Reason<input required value={removeNote} onChange={(e) => setRemoveNote(e.target.value)} placeholder="Reason for removing Bucks" /></label><button className="secondary manage-toggle" disabled={busy}>Remove Jeff Bucks</button></form><form className="panel auth-form" onSubmit={(e) => void addTeacher(e)}><h3>Add a teacher stock</h3><p className="muted">Set the starting price. Buys raise it; sells lower it.</p><label>Teacher name<input required value={teacherName} onChange={(e) => setTeacherName(e.target.value)} /></label><label>Market symbol<input required maxLength={8} value={teacherSymbol} onChange={(e) => setTeacherSymbol(e.target.value)} placeholder="SMITH" /></label><label>Starting price<input type="number" min="0.01" step="0.01" required value={teacherPrice} onChange={(e) => setTeacherPrice(e.target.value)} /></label><button className="primary" disabled={busy}>Add teacher stock</button></form></section>
-
-    <section className="panel manage-panel"><h3>Users & admins</h3><p className="muted">Edit display names and Jeff Bucks, and review or adjust each person’s holdings. Balance changes are recorded in their activity.</p>{users.filter((user) => user.role !== "superadmin").map((user) => { const assets = teachers.map((teacher) => ({ code: teacher.id, label: teacher.name + " (" + teacher.symbol + ")" })); return <article className="user-admin-card" key={user.user_id}><div className="user-admin-heading"><div><strong>{user.display_name}</strong><span>{user.email || "No email"} · {user.role === "admin" ? "Admin" : "Student"}</span></div>{profile.role === "superadmin" && <button className={user.role === "admin" ? "secondary manage-toggle" : "primary"} disabled={busy} onClick={() => void changeManagedRole(user)}>{user.role === "admin" ? "Remove admin" : "Make admin"}</button>}</div><div className="user-admin-fields"><label>Name<input value={userNameEdits[user.user_id] ?? user.display_name} onChange={(e) => setUserNameEdits({ ...userNameEdits, [user.user_id]: e.target.value })} /></label><label>Jeff Bucks<input type="number" min="0" max="1000000" step="0.01" value={userBalanceEdits[user.user_id] ?? String(user.balance)} onChange={(e) => setUserBalanceEdits({ ...userBalanceEdits, [user.user_id]: e.target.value })} /></label><button className="primary" disabled={busy} onClick={() => void saveManagedUser(user)}>Save account</button></div><details className="holdings-admin"><summary>Manage holdings</summary>{assets.map((asset) => { const current = Number(userPositions.find((position) => position.user_id === user.user_id && position.asset_code.toUpperCase() === asset.code.toUpperCase())?.quantity || 0); const key = user.user_id + ":" + asset.code; return <div className="holding-admin-row" key={asset.code}><span>{asset.label}</span><input type="number" min="0" max="10000" step="1" aria-label={asset.label + " quantity for " + user.display_name} value={userHoldingEdits[key] ?? String(current)} onChange={(e) => setUserHoldingEdits({ ...userHoldingEdits, [key]: e.target.value })} /><button className="secondary manage-toggle" disabled={busy} onClick={() => void saveManagedHolding(user, asset.code, current)}>Save shares</button></div>; })}</details></article>; })}{users.filter((user) => user.role !== "superadmin").length === 0 && <p className="empty">No student or admin accounts yet.</p>}</section>
-
-    <section className="panel manage-panel"><h3>Manage teacher stocks</h3><p className="muted">Set a current quote or remove a stock from trading. Removal refunds holders at the quoted price. Permanent deletion removes the stock and its linked trade history after refunding remaining shares.</p>{teachers.map((teacher) => <div className="manage-row" key={teacher.id}><div className="manage-name"><strong>{teacher.name}</strong><span>{teacher.symbol} · {teacher.active ? "In market" : "Removed from market"}</span></div><label className="manage-price">Current price<input type="number" min="0.10" step="0.01" value={adminPrices[teacher.id] ?? String(teacher.price)} onChange={(e) => setAdminPrices({ ...adminPrices, [teacher.id]: e.target.value })} /></label><button className="primary" disabled={busy || !teacher.active} onClick={() => void saveTeacherPrice(teacher)}>Save price</button><button className="secondary manage-toggle" disabled={busy} onClick={() => void setTeacherActive(teacher, !teacher.active)}>{teacher.active ? "Remove" : "Restore"}</button><button className="danger" disabled={busy || teacher.active} onClick={() => void deleteTeacher(teacher)}>Delete permanently</button></div>)}</section><p className="hint admin-hint">Overall admins are appointed in Supabase. They can make or remove regular admins here.</p></>}
-    <footer>Jeff Bucks Market <span>·</span> A classroom simulation, not real money or financial investing</footer></main>;
+      <div className="section-label"><h3>Teacher stocks</h3><span>Trade prices include the move caused by each trade</span></div><section className="stock-list">{activeTeachers.map((t) => { const change=(Number(t.price)/Number(t.base_price)-1)*100; return <article className="stock-row" key={t.id}><div className="ticker">{t.symbol.slice(0,3)}</div><div className="stock-name"><strong>{t.name}</strong><span>{t.symbol} · {held(t.id)} shares owned</span></div><div className="change"><b className={change>=0?"up":"down"}>{change>=0?"+":""}{change.toFixed(1)}%</b><span>since start</span></div><div className="stock-price"><strong>{money(Number(t.price))}</strong><span>per share</span></div><div className="trade-controls compact"><input type="number" min="1" step="1" value={tradeAmounts[t.id]||"1"} onChange={(e)=>setTradeAmounts({...tradeAmounts,[t.id]:e.target.value})}/><button className="primary" disabled={busy} onClick={()=>void trade(t.id,"buy")}>Buy</button><button className="secondary" disabled={busy||held(t.id)<1} onClick={()=>void trade(t.id,"sell")}>Sell</button></div></article>; })}{activeTeachers.length===0&&<p className="empty">No teacher stocks yet.</p>}</section>
+      <div className="section-label"><h3>Classroom prizes</h3><span>Use Jeff Bucks to buy multiple prizes</span></div><section className="stock-list">{visiblePrizes.map((prize)=><article className="stock-row" key={prize.id}><div className="ticker">★</div><div className="stock-name"><strong>{prize.name}</strong><span>{prizeCount(prize.id)} owned</span></div><div className="stock-price"><strong>{money(Number(prize.price))}</strong><span>per prize</span></div><div className="trade-controls compact"><input type="number" min="1" max="1000" step="1" value={prizeAmounts[prize.id]||"1"} onChange={(e)=>setPrizeAmounts({...prizeAmounts,[prize.id]:e.target.value})}/><button className="primary" disabled={busy||profile?.role!=="student"} onClick={()=>void buyPrize(prize)}>Buy</button></div></article>)}{visiblePrizes.length===0&&<p className="empty">No prizes available yet.</p>}</section><p className="fineprint">Classroom simulation using Jeff Bucks only.</p></>}
+    {!isTeacher && tab === "portfolio" && <><section className="market-head"><h2>Portfolio & activity</h2></section><section className="portfolio-grid"><div className="panel"><h3>Teacher stocks</h3>{teachers.filter(t=>held(t.id)>0).map(t=><div className="holding-row" key={t.id}><span>{t.name}</span><strong>{held(t.id)} shares</strong><span>{money(held(t.id)*Number(t.price))}</span></div>)}<h3>Prizes to redeem</h3>{prizes.filter(p=>prizeCount(p.id)>0).map(p=><div className="holding-row" key={p.id}><span>{p.name}</span><strong>{prizeCount(p.id)} owned</strong><span>{money(prizeCount(p.id)*Number(p.price))}</span></div>)}{ownedPrizeCount===0&&<p className="empty">No prizes owned yet.</p>}</div><div className="panel"><h3>Recent activity</h3>{transactions.map(tx=><div className="activity-row" key={tx.id}><span className="dot green"/><div><strong>{tx.side==="award"?"Jeff Bucks award":tx.side==="deduction"?"Jeff Bucks removed":tx.side==="admin_adjustment"?"Portfolio adjustment":(tx.side==="buy"?"Bought ":"Sold ")+assetName(tx.asset_code)}</strong><small>{new Date(tx.created_at).toLocaleString()} {tx.note?"· "+tx.note:""}</small></div><b>{tx.side==="sell"||tx.side==="award"?"+":"−"}{money(Number(tx.total))}</b></div>)}</div></section></>}
+    {!isTeacher && tab === "profile" && <form className="panel auth-form profile-panel" onSubmit={(e)=>void saveOwnProfile(e)}><h2>Customize profile</h2><label>Display name<input required minLength={2} maxLength={40} value={profileName} onChange={(e)=>setProfileName(e.target.value)}/></label><fieldset className="color-picker"><legend>Profile color</legend><div>{["#216a51","#2855a6","#9a4f79","#b66a20","#586275","#8a4e35"].map(color=><button key={color} type="button" className="color-swatch" style={{backgroundColor:color}} onClick={()=>setProfileColor(color)}/>)}</div></fieldset><button className="primary">Save profile</button></form>}
+    {tab === "admin" && profile && (isAdmin||isTeacher) && <><section className="market-head"><h2>{isTeacher?"Award Jeff Bucks":"Admin"}</h2></section><section className="admin-grid"><form className="panel auth-form" onSubmit={(e)=>void award(e)}><h3>Award Jeff Bucks</h3><label>Student email<input type="email" required value={awardEmail} onChange={(e)=>setAwardEmail(e.target.value)}/></label><label>Amount<input type="number" min="0.01" step="0.01" required value={awardAmount} onChange={(e)=>setAwardAmount(e.target.value)}/></label><label>Reason<input required value={awardNote} onChange={(e)=>setAwardNote(e.target.value)}/></label><button className="primary">Award Jeff Bucks</button></form>{isAdmin&&<><form className="panel auth-form" onSubmit={(e)=>void removeBucks(e)}><h3>Remove Jeff Bucks</h3><label>Student email<input type="email" required value={removeEmail} onChange={(e)=>setRemoveEmail(e.target.value)}/></label><label>Amount<input type="number" min="0.01" step="0.01" required value={removeAmount} onChange={(e)=>setRemoveAmount(e.target.value)}/></label><label>Reason<input required value={removeNote} onChange={(e)=>setRemoveNote(e.target.value)}/></label><button className="secondary">Remove Jeff Bucks</button></form><form className="panel auth-form" onSubmit={(e)=>void addTeacher(e)}><h3>Add a teacher stock</h3><label>Teacher name<input required value={teacherName} onChange={(e)=>setTeacherName(e.target.value)}/></label><label>Symbol<input required maxLength={8} value={teacherSymbol} onChange={(e)=>setTeacherSymbol(e.target.value)}/></label><label>Starting price<input type="number" min="0.01" step="0.01" required value={teacherPrice} onChange={(e)=>setTeacherPrice(e.target.value)}/></label><button className="primary">Add teacher stock</button></form></>}</section>
+      {isAdmin&&<><section className="panel manage-panel"><h3>Users & roles</h3>{users.filter(u=>u.role!=="superadmin").map(user=>{const assets=teachers.map(t=>({code:t.id,label:t.name+" ("+t.symbol+")"}));return <article className="user-admin-card" key={user.user_id}><div className="user-admin-heading"><div><strong>{user.display_name}</strong><span>{user.email} · {user.role}</span></div>{profile.role==="superadmin"&&<div className="role-edit"><select value={userRoleEdits[user.user_id]??user.role} onChange={(e)=>setUserRoleEdits({...userRoleEdits,[user.user_id]:e.target.value as Role})}><option value="student">Student</option><option value="teacher">Teacher</option><option value="admin">Admin</option></select><button className="primary" onClick={()=>void saveManagedRole(user)}>Save role</button></div>}</div><div className="user-admin-fields"><label>Name<input value={userNameEdits[user.user_id]??user.display_name} onChange={(e)=>setUserNameEdits({...userNameEdits,[user.user_id]:e.target.value})}/></label><label>Jeff Bucks<input type="number" min="0" disabled={user.role === "teacher"} value={userBalanceEdits[user.user_id]??String(user.balance)} onChange={(e)=>setUserBalanceEdits({...userBalanceEdits,[user.user_id]:e.target.value})}/></label><button className="primary" onClick={()=>void saveManagedUser(user)}>Save account</button></div>{user.role==="student"&&<details className="holdings-admin"><summary>Manage teacher shares</summary>{assets.map(asset=>{const current=Number(userPositions.find(pos=>pos.user_id===user.user_id&&pos.asset_code.toUpperCase()===asset.code.toUpperCase())?.quantity||0);const key=user.user_id+":"+asset.code;return <div className="holding-admin-row" key={asset.code}><span>{asset.label}</span><input type="number" min="0" max="10000" step="1" value={userHoldingEdits[key]??String(current)} onChange={(ev)=>setUserHoldingEdits({...userHoldingEdits,[key]:ev.target.value})}/><button className="secondary" disabled={busy} onClick={()=>void saveManagedHolding(user,asset.code,current)}>Save shares</button></div>})}</details>}{prizes.filter(p=>prizeCount(p.id,user.user_id)>0).map(p=><div className="holding-admin-row" key={p.id}><span>{p.name} · {prizeCount(p.id,user.user_id)} owned</span><button className="secondary" onClick={()=>void redeemPrize(user,p)}>Mark one redeemed</button></div>)}</article>;})}</section>
+      <form className="panel auth-form prize-form" onSubmit={(e)=>void addPrize(e)}><h3>Add a prize</h3><label>Prize name<input required maxLength={80} value={prizeName} onChange={(e)=>setPrizeName(e.target.value)}/></label><label>Price in JB<input type="number" min="0.01" step="0.01" required value={prizePrice} onChange={(e)=>setPrizePrice(e.target.value)}/></label><button className="primary">Add a prize</button></form><section className="panel manage-panel"><h3>Manage prizes</h3>{prizes.map(p=><div className="manage-row" key={p.id}><div className="manage-name"><strong>{p.name}</strong><span>{money(Number(p.price))} · {p.active?"In market":"Removed"}</span></div><button className="secondary" onClick={()=>void setPrizeActive(p,!p.active)}>{p.active?"Remove":"Restore"}</button></div>)}</section>
+      <section className="panel manage-panel"><h3>Manage teacher stocks</h3>{teachers.map(t=><div className="manage-row" key={t.id}><div className="manage-name"><strong>{t.name}</strong><span>{t.symbol} · {t.active?"In market":"Removed"}</span></div><label className="manage-price">Price<input type="number" min="0.10" step="0.01" value={adminPrices[t.id]??String(t.price)} onChange={(e)=>setAdminPrices({...adminPrices,[t.id]:e.target.value})}/></label><button className="primary" disabled={!t.active} onClick={()=>void saveTeacherPrice(t)}>Save price</button><button className="secondary" onClick={()=>void setTeacherActive(t,!t.active)}>{t.active?"Remove":"Restore"}</button><button className="danger" disabled={t.active} onClick={()=>void deleteTeacher(t)}>Delete permanently</button></div>)}</section></>}
+    </>}
+    <footer>Jeff Bucks Market <span>·</span> A classroom simulation, not real money or financial investing</footer>
+  </main>;
 }

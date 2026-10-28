@@ -8,7 +8,7 @@ A small classroom simulation built with Next.js and Supabase. Students can creat
    Then run `supabase/admin_controls.sql` in the SQL Editor to enable admin price and market-listing controls.
    Run `supabase/remove_bucks.sql` as well to enable admin Jeff Bucks deductions.
    Run `supabase/delete_teacher.sql` to enable permanent deletion for unused teacher stocks.
-   Finally, run `supabase/stock_liquidation.sql` so removals refund current holders automatically. After appointing your first admin, run `supabase/user_admin_and_profiles.sql` to enable user controls, profile customization, and lower-level admins. This converts existing admins into overall admins. Then run `supabase/trade_slippage_remove_dcoin.sql` to make D.Coin read-only and update trade pricing; any existing D.Coin holdings are refunded at the index value.
+   Finally, run `supabase/stock_liquidation.sql` so removals refund current holders automatically. After appointing your first admin, run `supabase/user_admin_and_profiles.sql` to enable user controls, profile customization, and lower-level admins. This converts existing admins into overall admins. Then run `supabase/trade_slippage_remove_dcoin.sql` to make D.Coin read-only and update trade pricing; any existing D.Coin holdings are refunded at the index value. Run `supabase/teacher_roles_and_prizes.sql` last to enable teacher accounts and the prize market.
 2. In **Project Settings → API Keys**, copy the project URL and the **publishable** key. Do not use a secret/service-role key in this website.
 3. Copy `.env.example` to `.env.local` and fill in those two values.
 4. Run `npm install` then `npm run dev`; open the local address shown by Next.js.
