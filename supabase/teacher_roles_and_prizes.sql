@@ -270,14 +270,15 @@ $$;
 -- Historical prize events keep their name and become detached from the catalog.
 create or replace function public.admin_delete_prize(p_prize_id uuid)
 returns jsonb language plpgsql security definer set search_path = '' as $$
-declare v_prize_name text; v_active boolean;
+declare v_prize_name text; v_remaining integer;
 begin
   if not public.is_admin() then raise exception 'Administrator access required.'; end if;
-  select name,active into v_prize_name,v_active from public.prizes where id = p_prize_id for update;
+  select name into v_prize_name from public.prizes where id = p_prize_id for update;
   if not found then raise exception 'That prize was not found.'; end if;
-  if v_active then raise exception 'Remove the prize from the market before permanently deleting it.'; end if;
-  if exists(select 1 from public.prize_holdings where prize_id = p_prize_id and quantity > 0) then
-    raise exception 'Redeem all copies currently held by students before permanently deleting this prize.';
+  select coalesce(sum(quantity),0)::integer into v_remaining
+    from public.prize_holdings where prize_id = p_prize_id;
+  if v_remaining > 0 then
+    raise exception 'Cannot permanently delete yet: % copy/copies remain in accounts. Remove them in Redeem prizes handed out first.', v_remaining;
   end if;
   delete from public.prize_holdings where prize_id = p_prize_id;
   delete from public.prizes where id = p_prize_id;
