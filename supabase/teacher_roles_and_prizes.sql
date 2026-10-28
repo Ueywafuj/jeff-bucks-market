@@ -171,8 +171,8 @@ begin
     raise exception 'Enter a quantity from 0 to 10,000.';
   end if;
   if length(trim(coalesce(p_note,''))) < 2 then raise exception 'Enter a reason for changing the holding.'; end if;
-  if not exists(select 1 from public.profiles where user_id = p_user_id and role = 'student') then
-    raise exception 'That student account was not found.';
+  if not exists(select 1 from public.profiles where user_id = p_user_id and role in ('student','admin')) then
+    raise exception 'That student or administrator account was not found.';
   end if;
   if v_code = 'DCOIN' then raise exception 'D.Coin is a read-only index and cannot be held.'; end if;
   select upper(id::text), name, price into v_code,v_name,v_price
@@ -266,6 +266,25 @@ begin
 end;
 $$;
 
+-- Permanently remove a prize only after all owned copies have been redeemed.
+-- Historical prize events keep their name and become detached from the catalog.
+create or replace function public.admin_delete_prize(p_prize_id uuid)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v_prize_name text; v_active boolean;
+begin
+  if not public.is_admin() then raise exception 'Administrator access required.'; end if;
+  select name,active into v_prize_name,v_active from public.prizes where id = p_prize_id for update;
+  if not found then raise exception 'That prize was not found.'; end if;
+  if v_active then raise exception 'Remove the prize from the market before permanently deleting it.'; end if;
+  if exists(select 1 from public.prize_holdings where prize_id = p_prize_id and quantity > 0) then
+    raise exception 'Redeem all copies currently held by students before permanently deleting this prize.';
+  end if;
+  delete from public.prize_holdings where prize_id = p_prize_id;
+  delete from public.prizes where id = p_prize_id;
+  return jsonb_build_object('ok',true,'name',v_prize_name);
+end;
+$$;
+
 create or replace function public.purchase_prize(p_prize_id uuid, p_quantity integer)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
@@ -333,6 +352,8 @@ revoke execute on function public.admin_add_prize(text,numeric) from public, ano
 grant execute on function public.admin_add_prize(text,numeric) to authenticated;
 revoke execute on function public.admin_set_prize_active(uuid,boolean) from public, anon;
 grant execute on function public.admin_set_prize_active(uuid,boolean) to authenticated;
+revoke execute on function public.admin_delete_prize(uuid) from public, anon;
+grant execute on function public.admin_delete_prize(uuid) to authenticated;
 revoke execute on function public.purchase_prize(uuid,integer) from public, anon;
 grant execute on function public.purchase_prize(uuid,integer) to authenticated;
 revoke execute on function public.admin_redeem_prize(uuid,uuid,integer) from public, anon;
