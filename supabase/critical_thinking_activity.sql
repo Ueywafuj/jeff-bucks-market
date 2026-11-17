@@ -56,6 +56,7 @@ create table if not exists public.critical_thinking_submissions (
   reward_amount numeric(12,2) not null default 0,
   submitted_at timestamptz not null default now(),
   graded_at timestamptz,
+  student_read_at timestamptz,
   graded_by uuid references public.profiles(user_id) on delete set null
 );
 
@@ -65,7 +66,8 @@ alter table public.critical_thinking_submissions
   add column if not exists prompt_title text,
   add column if not exists passage text,
   add column if not exists question text,
-  add column if not exists reward_amount numeric(12,2) not null default 0;
+  add column if not exists reward_amount numeric(12,2) not null default 0,
+  add column if not exists student_read_at timestamptz;
 update public.critical_thinking_submissions set
   prompt_id=coalesce(prompt_id,'choice-time'),
   prompt_title=coalesce(prompt_title,'The Last Ten Minutes'),
@@ -133,6 +135,30 @@ end;
 $fn$;
 revoke all on function public.submit_critical_thinking(text,text) from public, anon;
 grant execute on function public.submit_critical_thinking(text,text) to authenticated;
+
+-- Students and administrator accounts can mark their own graded results as read.
+-- This also lets admins take the writing activity themselves; teachers remain graders only.
+create or replace function public.mark_my_critical_thinking_notifications_read()
+returns jsonb language plpgsql security definer set search_path = '' as $fn$
+declare
+  v_user uuid := auth.uid();
+  v_role text;
+  v_count integer;
+begin
+  if v_user is null then raise exception 'Please sign in first.'; end if;
+  select role into v_role from public.profiles where user_id = v_user;
+  if v_role is null or v_role not in ('student','admin','superadmin') then
+    raise exception 'This account cannot read student writing notifications.';
+  end if;
+  update public.critical_thinking_submissions
+    set student_read_at = now()
+    where user_id = v_user and status = 'graded' and student_read_at is null;
+  get diagnostics v_count = row_count;
+  return jsonb_build_object('ok',true,'marked_read',v_count);
+end;
+$fn$;
+revoke all on function public.mark_my_critical_thinking_notifications_read() from public, anon;
+grant execute on function public.mark_my_critical_thinking_notifications_read() to authenticated;
 
 create or replace function public.admin_grade_critical_thinking(
   p_submission_id uuid, p_score integer, p_feedback text
