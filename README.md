@@ -19,7 +19,7 @@ New accounts start at 0 Jeff Bucks so awards stay teacher controlled. If Supabas
 
 ## 2. Set up the English writing activity
 
-Run `supabase/critical_thinking_activity.sql` in Supabase SQL Editor after the existing setup scripts. Students submit the activity in the app; teachers and admins review it in the **Grade writing** tab. A grader gives a score from 0–4 and feedback. Scores of 3 or 4 award JB 5.00 once per student. Scores below 3 return the work for revision. Student answers are stored in Supabase so teachers/admins can grade them; only the student and teacher/admin accounts can read submissions. No external AI service or extra API key is used.
+Run `supabase/critical_thinking_activity.sql` in Supabase SQL Editor after the existing setup scripts. Students can choose from five prompts and submit up to five responses per day. Teachers and admins review them in the **Grade writing** tab and leave a comment. Scores adjust JB by rubric: 0 = −10, 1 = −5, 2 = 0, 3 = +5, and 4 = +10. Balances can go below zero so score deductions are applied in full. Students see scores, comments, and their own past work in **Notifications**; teachers/admins can review all submissions and grading history. No external AI service or extra API key is used.
 
 ## 3. Put it on Vercel
 
