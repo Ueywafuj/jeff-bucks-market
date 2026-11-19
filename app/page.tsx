@@ -14,6 +14,7 @@ type PrizeHolding = { user_id: string; prize_id: string; quantity: number };
 type Tx = { id: number; asset_code: string; side: string; quantity: number; unit_price: number; total: number; created_at: string; note: string | null };
 type CriticalPrompt = { id: string; title: string; passage: string; question: string };
 type CriticalSubmission = { id: string; user_id: string; student_name: string; prompt_id: string; prompt_title: string; passage: string; question: string; answer: string; status: "pending" | "graded"; score: number | null; feedback: string | null; reward_amount: number; submitted_at: string; graded_at: string | null; student_read_at: string | null };
+type Theme = "system" | "light" | "dark";
 const money = (n: number) => `JB ${Number(n || 0).toFixed(2)}`;
 
 export default function Home() {
@@ -35,6 +36,7 @@ export default function Home() {
   const [userPositions, setUserPositions] = useState<(Position & { user_id: string })[]>([]);
   const [profileName, setProfileName] = useState("");
   const [profileColor, setProfileColor] = useState("#216a51");
+  const [theme, setTheme] = useState<Theme>("system");
   const [userNameEdits, setUserNameEdits] = useState<Record<string, string>>({});
   const [userBalanceEdits, setUserBalanceEdits] = useState<Record<string, string>>({});
   const [userHoldingEdits, setUserHoldingEdits] = useState<Record<string, string>>({});
@@ -116,6 +118,24 @@ export default function Home() {
     const { data: listener } = supabase.auth.onAuthStateChange((_event, current) => setSession(current));
     return () => listener.subscription.unsubscribe();
   }, []);
+
+  useEffect(() => {
+    const savedTheme = window.localStorage.getItem("jeff-bucks-theme");
+    if (savedTheme === "system" || savedTheme === "light" || savedTheme === "dark") setTheme(savedTheme);
+  }, []);
+
+  useEffect(() => {
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const applyTheme = () => {
+      document.documentElement.dataset.theme = theme === "system" ? (media.matches ? "dark" : "light") : theme;
+    };
+    applyTheme();
+    window.localStorage.setItem("jeff-bucks-theme", theme);
+    if (theme === "system") {
+      media.addEventListener("change", applyTheme);
+      return () => media.removeEventListener("change", applyTheme);
+    }
+  }, [theme]);
 
   useEffect(() => { void loadData(); }, [loadData]);
 
@@ -383,7 +403,7 @@ export default function Home() {
       <div className="section-label"><h3>Classroom prizes</h3><span>Use Jeff Bucks to buy multiple prizes</span></div><section className="stock-list">{visiblePrizes.map((prize)=><article className="stock-row" key={prize.id}><div className="ticker">★</div><div className="stock-name"><strong>{prize.name}</strong><span>{prizeCount(prize.id)} owned</span></div><div className="stock-price"><strong>{money(Number(prize.price))}</strong><span>per prize</span></div><div className="trade-controls compact"><input type="number" min="1" max="1000" step="1" value={prizeAmounts[prize.id]||"1"} onChange={(e)=>setPrizeAmounts({...prizeAmounts,[prize.id]:e.target.value})}/><button className="primary" disabled={busy||!profile||profile.role==="teacher"} onClick={()=>void buyPrize(prize)}>Buy</button></div></article>)}{visiblePrizes.length===0&&<p className="empty">No prizes available yet.</p>}</section><p className="fineprint">Classroom simulation using Jeff Bucks only.</p></>}
     {!isTeacher && tab === "portfolio" && <><section className="market-head"><h2>Portfolio & activity</h2></section><section className="portfolio-grid"><div className="panel"><h3>Teacher stocks</h3>{teachers.filter(t=>held(t.id)>0).map(t=><div className="holding-row" key={t.id}><span>{t.name}</span><strong>{held(t.id)} shares</strong><span>{money(held(t.id)*Number(t.price))}</span></div>)}<h3>Prizes to redeem</h3>{prizes.filter(p=>prizeCount(p.id)>0).map(p=><div className="holding-row" key={p.id}><span>{p.name}</span><strong>{prizeCount(p.id)} owned</strong><span>{money(prizeCount(p.id)*Number(p.price))}</span>{isAdmin&&<button className="secondary" disabled={busy} onClick={()=>void redeemMyPrize(p)}>Mark one redeemed</button>}</div>)}{ownedPrizeCount===0&&<p className="empty">No prizes owned yet.</p>}</div><div className="panel"><h3>Recent activity</h3>{transactions.map(tx=><div className="activity-row" key={tx.id}><span className="dot green"/><div><strong>{tx.side==="award"?"Jeff Bucks award":tx.side==="deduction"?"Jeff Bucks removed":tx.side==="admin_adjustment"?"Portfolio adjustment":(tx.side==="buy"?"Bought ":"Sold ")+assetName(tx.asset_code)}</strong><small>{new Date(tx.created_at).toLocaleString()} {tx.note?"· "+tx.note:""}</small></div><b>{tx.side==="sell"||tx.side==="award"?"+":"−"}{money(Number(tx.total))}</b></div>)}</div></section></>}
     {!isTeacher && tab === "portfolio" && <section className="panel manage-panel"><h3>English activity history</h3><p className="muted">Your past answers, scores, JB changes, and teacher/admin comments.</p>{ownCriticalSubmissions.map((submission)=><article className="notification-card" key={submission.id}><div className="submission-head"><strong>{submission.prompt_title}</strong><span>{submission.status==="pending"?"Waiting for grading":"Score "+submission.score+"/4"} · {new Date(submission.submitted_at).toLocaleString()}</span></div>{submission.status==="graded"&&<><div className="notification-score"><strong>Grade comment</strong><b>{Number(submission.reward_amount)>0?"+":""}{money(Number(submission.reward_amount))}</b></div><p className="notification-comment">{submission.feedback}</p></>}<details className="past-work"><summary>View my answer</summary><p className="muted"><strong>{submission.prompt_title}</strong><br/>{submission.question}</p><p className="submission-answer">{submission.answer}</p></details></article>)}{ownCriticalSubmissions.length===0&&<p className="empty">No English activity history yet.</p>}</section>}
-    {!isTeacher && tab === "profile" && <form className="panel auth-form profile-panel" onSubmit={(e)=>void saveOwnProfile(e)}><h2>Customize profile</h2><label>Display name<input required minLength={2} maxLength={40} value={profileName} onChange={(e)=>setProfileName(e.target.value)}/></label><fieldset className="color-picker"><legend>Profile color</legend><div>{["#216a51","#2855a6","#9a4f79","#b66a20","#586275","#8a4e35"].map(color=><button key={color} type="button" className="color-swatch" style={{backgroundColor:color}} onClick={()=>setProfileColor(color)}/>)}</div></fieldset><button className="primary">Save profile</button></form>}
+    {!isTeacher && tab === "profile" && <form className="panel auth-form profile-panel" onSubmit={(e)=>void saveOwnProfile(e)}><h2>Customize profile</h2><label>Display name<input required minLength={2} maxLength={40} value={profileName} onChange={(e)=>setProfileName(e.target.value)}/></label><fieldset className="color-picker"><legend>Profile color</legend><div>{["#216a51","#2855a6","#9a4f79","#b66a20","#586275","#8a4e35"].map(color=><button key={color} type="button" className="color-swatch" style={{backgroundColor:color}} onClick={()=>setProfileColor(color)}/>)}</div></fieldset><label>Color theme<select className="theme-setting" value={theme} onChange={(e)=>setTheme(e.target.value as Theme)}><option value="system">System (sync with device)</option><option value="light">Light</option><option value="dark">Dark</option></select></label><button className="primary">Save profile</button></form>}
     {!isTeacher && tab === "english" && <section className="critical-thinking panel">
       <p className="eyebrow">READ · THINK · EXPLAIN</p><h2>English critical thinking</h2><p className="muted">Choose a prompt, read the passage, and write your own opinion for a teacher or admin to grade.</p>
       <div className="score-scale"><strong>Score and Jeff Bucks</strong><span>0: −JB 10 · 1: −JB 5 · 2: no change · 3: +JB 5 · 4: +JB 10</span><small>You can submit up to 5 activities per day. A deduction may make your balance negative.</small></div>

@@ -11,19 +11,18 @@
 .notification-icon{width:34px;height:34px;border:0;border-radius:8px;background:transparent;color:var(--green);display:grid;place-items:center;padding:7px}.notification-icon svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.notification-icon:hover,.notification-icon.active{background:var(--mint)}.user-writing-history{margin:11px 0;padding:10px 12px;background:#f8faf8;border:1px solid var(--line);border-radius:8px;color:var(--green);font-size:11px}.user-writing-entry{border-top:1px solid var(--line);padding:10px 0;color:var(--ink)}.user-writing-entry>strong,.user-writing-entry>span{display:block}.user-writing-entry>span{font-size:10px;color:var(--muted);margin-top:4px}.portfolio-history-button{margin-top:12px;color:var(--green);border-color:#cbd9d2}
 .notification-icon{position:relative}.notification-badge{position:absolute;top:-5px;right:-6px;min-width:18px;height:18px;padding:0 4px;border:2px solid var(--paper);border-radius:999px;background:#d92332;color:white;font-size:9px;font-weight:800;line-height:14px;text-align:center}.notification-section-title{font-size:14px;margin:22px 0 6px}
 
-@media(prefers-color-scheme:dark){
-  :root{color-scheme:dark;--ink:#edf4f0;--muted:#a3b2ab;--green:#79c9a5;--green-dark:#123d32;--mint:#203a32;--paper:#101715;--line:#2d3b35;--gold:#e2c779;--white:#19231f}
-  .stock-list,.panel,.setup-card{background:#19231f;border-color:var(--line)}
-  .setup-card ol{color:#c2cec8}
-  .auth-form input,.manage-price input,.compact input,.grade-controls select,.grade-controls textarea,.prompt-select select,.role-edit select{background:#111a17;color:var(--ink);border-color:#3a4b43}
-  .critical-thinking .auth-form textarea{background:#111a17;color:var(--ink);border-color:#3a4b43}
-  .reading-passage,.question-box,.grade-result,.submission-answer,.notification-comment{background:#202c27;border-color:#35453d;color:var(--ink)}
-  .reading-passage p,.question-box p,.grade-result p{color:#d0dad5}
-  .notice{background:#203a32;color:#b9e4cf}
-  .user-writing-history{background:#1b2822}
-  .ticker{background:#233d33;color:#a9e0c4}
-  .compact .secondary,.portfolio-history-button{color:var(--green);border-color:#496257}
-  .panel .secondary,.stock-list .secondary,.manage-row .secondary,.holdings-admin .secondary{color:var(--green);border-color:#496257}
-  .color-picker{border-color:var(--line)}
-  .fineprint,.hint,footer{color:#9aa9a1}
-}
+:root[data-theme="dark"]{color-scheme:dark;--ink:#edf4f0;--muted:#a3b2ab;--green:#79c9a5;--green-dark:#123d32;--mint:#203a32;--paper:#101715;--line:#2d3b35;--gold:#e2c779;--white:#19231f}
+:root[data-theme="dark"] .stock-list,:root[data-theme="dark"] .panel,:root[data-theme="dark"] .setup-card{background:#19231f;border-color:var(--line)}
+:root[data-theme="dark"] .setup-card ol{color:#c2cec8}
+:root[data-theme="dark"] .auth-form input,:root[data-theme="dark"] .manage-price input,:root[data-theme="dark"] .compact input,:root[data-theme="dark"] .grade-controls select,:root[data-theme="dark"] .grade-controls textarea,:root[data-theme="dark"] .prompt-select select,:root[data-theme="dark"] .role-edit select,:root[data-theme="dark"] .theme-setting{background:#111a17;color:var(--ink);border-color:#3a4b43}
+:root[data-theme="dark"] .critical-thinking .auth-form textarea{background:#111a17;color:var(--ink);border-color:#3a4b43}
+:root[data-theme="dark"] .reading-passage,:root[data-theme="dark"] .question-box,:root[data-theme="dark"] .grade-result,:root[data-theme="dark"] .submission-answer,:root[data-theme="dark"] .notification-comment{background:#202c27;border-color:#35453d;color:var(--ink)}
+:root[data-theme="dark"] .reading-passage p,:root[data-theme="dark"] .question-box p,:root[data-theme="dark"] .grade-result p{color:#d0dad5}
+:root[data-theme="dark"] .notice{background:#203a32;color:#b9e4cf}
+:root[data-theme="dark"] .user-writing-history{background:#1b2822}
+:root[data-theme="dark"] .ticker{background:#233d33;color:#a9e0c4}
+:root[data-theme="dark"] .compact .secondary,:root[data-theme="dark"] .portfolio-history-button{color:var(--green);border-color:#496257}
+:root[data-theme="dark"] .panel .secondary,:root[data-theme="dark"] .stock-list .secondary,:root[data-theme="dark"] .manage-row .secondary,:root[data-theme="dark"] .holdings-admin .secondary{color:var(--green);border-color:#496257}
+:root[data-theme="dark"] .color-picker{border-color:var(--line)}
+:root[data-theme="dark"] .fineprint,:root[data-theme="dark"] .hint,:root[data-theme="dark"] footer{color:#9aa9a1}
+.theme-setting{height:38px;border:1px solid var(--line);border-radius:7px;background:white;color:var(--ink);padding:0 10px}
