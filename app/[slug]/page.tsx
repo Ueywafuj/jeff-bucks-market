@@ -164,10 +164,17 @@ export default function Home() {
 
   useEffect(() => {
     if (pathname === "/") { router.replace("/home"); return; }
-    if ((pathname === "/admin" || pathname === "/add-jb") && authReady && !session) { router.replace("/home"); return; }
     if (!pathToTab[pathname]) { router.replace("/home"); return; }
-    if (pathname === "/admin" && profile && profile.role !== "admin" && profile.role !== "superadmin") router.replace("/home");
-    if (pathname === "/add-jb" && profile && profile.role !== "teacher" && profile.role !== "superadmin") router.replace("/home");
+    if (authReady && !session && pathname !== "/home") { router.replace("/home"); return; }
+    if (!profile) return;
+    const isTeacher = profile.role === "teacher";
+    const isAdmin = profile.role === "admin" || profile.role === "superadmin";
+    const isTopAdmin = profile.role === "superadmin";
+    const teacherBlockedRoutes = ["/market", "/my-portfolio", "/english-challenge", "/admin"];
+    if (isTeacher && teacherBlockedRoutes.includes(pathname)) { router.replace("/home"); return; }
+    if (pathname === "/grade-writing" && !isTeacher && !isAdmin) { router.replace("/home"); return; }
+    if (pathname === "/admin" && !isAdmin) { router.replace("/home"); return; }
+    if (pathname === "/add-jb" && !isTeacher && !isTopAdmin) { router.replace("/home"); return; }
   }, [pathname, router, session, profile, authReady]);
 
   useEffect(() => {
