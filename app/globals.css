@@ -30,3 +30,14 @@
 .welcome-page{margin:20px 0 24px}.welcome-page-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}.welcome-page-heading h2{margin:0 0 8px}.welcome-edit{color:var(--green);border-color:#cbd9d2;background:transparent}.page-copy{white-space:pre-wrap;line-height:1.75;font-size:13px;margin:12px 0 4px}.editor-label{display:flex;flex-direction:column;gap:6px;margin:14px 0;color:var(--muted);font-size:11px;font-weight:600}.editor-label input,.editor-label textarea,.feedback-form textarea{width:100%;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--ink);font:inherit;padding:10px;line-height:1.6}.editor-actions{display:flex;gap:9px;margin-top:12px}.feedback-form{margin:16px 0}.feedback-entry{border-top:1px solid var(--line);padding:14px 0}.feedback-entry .page-copy{margin-bottom:0}.modal-backdrop{position:fixed;inset:0;z-index:1000;background:#07110dcc;display:grid;place-items:center;padding:20px}.help-modal{width:min(560px,100%);max-height:min(80vh,720px);overflow:auto;padding:22px}.help-modal .welcome-page-heading{margin-bottom:10px}.help-modal h2{font-size:20px}.icon-close{width:30px;height:30px;border:0;border-radius:50%;background:var(--mint);color:var(--green);font-size:22px;line-height:1}
 :root[data-theme="dark"] .welcome-edit{color:var(--green);border-color:#496257}
 :root[data-theme="dark"] .editor-label input,:root[data-theme="dark"] .editor-label textarea,:root[data-theme="dark"] .feedback-form textarea{background:#111a17;color:var(--ink);border-color:#3a4b43}
+
+/* Keep the site navigation on one horizontal line. */
+.topbar{gap:12px;min-width:0}
+.brand{flex:0 0 auto}
+.brand>span:last-child{white-space:nowrap}
+.topbar nav{flex:1 1 auto;min-width:0;flex-wrap:nowrap;justify-content:center;gap:2px;overflow-x:auto;scrollbar-width:none}
+.topbar nav::-webkit-scrollbar{display:none}
+.topbar .nav{flex:0 0 auto;white-space:nowrap;padding:8px 8px;font-size:11px}
+.account{flex:0 0 auto;gap:8px}
+.account>span:nth-child(2){max-width:118px;white-space:normal;line-height:1.25;overflow-wrap:anywhere}
+@media(max-width:760px){.topbar nav{order:3;flex:0 0 100%;width:100%;justify-content:flex-start;overflow-x:auto}.topbar .nav{padding:8px 9px;font-size:11px}}
