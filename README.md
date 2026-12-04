@@ -54,6 +54,7 @@ Use a new project for a new installation. In the Supabase Dashboard, open **SQL 
 10. `supabase/app_help_feedback.sql`
 11. `supabase/more_critical_thinking_prompts.sql`
 12. `supabase/app_branding_and_stock_names.sql`
+13. `supabase/dcoin_starting_balance.sql`
 
 **Important:** These are setup and migration scripts, not a single script to rerun every time. In particular, `user_admin_and_profiles.sql` promotes existing `admin` accounts to overall admins when it runs. On an existing database, back it up and run only the migration you need; do not blindly rerun the full list. Read each file’s comments before applying it to an existing project.
 
@@ -66,9 +67,9 @@ After running the SQL files:
 
 New signups receive the `student` role. Overall admins can assign teacher and regular-admin roles in the app. Only an overall admin should assign another overall-admin role, using Supabase.
 
-The final two scripts add 30 original writing challenges (35 total) and branding/stock-name controls. Run the branding migration after `user_admin_and_profiles.sql`, because it uses the admin permission functions from that script. The prompt script is safe to run again and keeps existing submissions. Display role names are customizable labels only; the underlying role names and their permissions stay fixed.
+The final three scripts add 30 original writing challenges (35 total), branding/stock-name controls, and a starting balance for future accounts. Run the branding migration after `user_admin_and_profiles.sql`, because it uses the admin permission functions from that script. The prompt script is safe to run again and keeps existing submissions. Display role names are customizable labels only; the underlying role names and their permissions stay fixed. The D.Coin starting-balance migration affects only accounts created after it is applied; existing balances are unchanged.
 
-After deployment, an overall admin can open **Admin → App names and role labels** to customize branding and role labels. Admins can edit a teacher stock's displayed name and symbol under **Manage teacher stocks**; this preserves its ID, price history, and student holdings.
+After deployment, an overall admin can open **Admin → App names and role labels** to customize branding, role labels, and the singular/plural stock category names (for example, “Worker currency”). Admins can edit an individual stock's displayed name and symbol under **Manage teacher stocks**; this preserves its ID, price history, and student holdings.
 
 ## Configure the app
 

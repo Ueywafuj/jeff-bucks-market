@@ -5,12 +5,22 @@
 create table if not exists public.app_settings (
   setting_key text primary key check (setting_key in (
     'brand_name','brand_tagline','brand_mark','currency_name','currency_symbol','market_index_name',
+    'stock_name_singular','stock_name_plural',
     'role_label_student','role_label_teacher','role_label_admin','role_label_superadmin'
   )),
   setting_value text not null,
   updated_at timestamptz not null default now(),
   updated_by uuid references public.profiles(user_id) on delete set null
 );
+
+-- Keep reruns compatible if an earlier version of this migration was applied.
+alter table public.app_settings drop constraint if exists app_settings_setting_key_check;
+alter table public.app_settings add constraint app_settings_setting_key_check
+  check (setting_key in (
+    'brand_name','brand_tagline','brand_mark','currency_name','currency_symbol','market_index_name',
+    'stock_name_singular','stock_name_plural',
+    'role_label_student','role_label_teacher','role_label_admin','role_label_superadmin'
+  ));
 
 insert into public.app_settings(setting_key,setting_value) values
   ('brand_name','Jeff Bucks'),
@@ -19,6 +29,8 @@ insert into public.app_settings(setting_key,setting_value) values
   ('currency_name','Jeff Bucks'),
   ('currency_symbol','JB'),
   ('market_index_name','D.Coin'),
+  ('stock_name_singular','Teacher stock'),
+  ('stock_name_plural','Teacher stocks'),
   ('role_label_student','Student'),
   ('role_label_teacher','Teacher'),
   ('role_label_admin','Admin'),
@@ -47,6 +59,7 @@ begin
   for v_key, v_value in select key, value from jsonb_each_text(p_settings) loop
     if v_key not in (
       'brand_name','brand_tagline','brand_mark','currency_name','currency_symbol','market_index_name',
+      'stock_name_singular','stock_name_plural',
       'role_label_student','role_label_teacher','role_label_admin','role_label_superadmin'
     ) then raise exception 'That app setting cannot be changed.'; end if;
     if length(trim(coalesce(v_value,''))) < 1 or length(trim(v_value)) > 40 then
