@@ -1,38 +1,121 @@
 # Jeff Bucks Market
 
-A small classroom simulation built with Next.js and Supabase. Students can create an account, receive manually approved Jeff Bucks awards, trade teacher shares, view the D.Coin market index, and see shared market updates. It does not use real money or real market data.
+Jeff Bucks Market is a classroom web app built with Next.js, React, and Supabase. It supports a simulated classroom economy with teacher stocks, prizes, student writing activities, and classroom credits called Jeff Bucks (JB). It does not use real money, real investments, or real market data.
 
-## 1. Connect the existing Supabase project
+This repository contains the application source and Supabase SQL setup scripts. Each school or project owner should connect the app to a Supabase project they control.
 
-1. In Supabase, open **SQL Editor**, paste `supabase/schema.sql`, and run it.
-   Then run `supabase/admin_controls.sql` in the SQL Editor to enable admin price and market-listing controls.
-   Run `supabase/remove_bucks.sql` as well to enable admin Jeff Bucks deductions.
-   Run `supabase/delete_teacher.sql` to enable permanent deletion for unused teacher stocks.
-   Finally, run `supabase/stock_liquidation.sql` so removals refund current holders automatically. After appointing your first admin, run `supabase/user_admin_and_profiles.sql` to enable user controls, profile customization, and lower-level admins. This converts existing admins into overall admins. Then run `supabase/trade_slippage_remove_dcoin.sql` to make D.Coin read-only and update trade pricing; any existing D.Coin holdings are refunded at the index value. Run `supabase/teacher_roles_and_prizes.sql` last to enable teacher accounts and the prize market. Then run `supabase/critical_thinking_activity.sql` for the English activity.
-2. In **Project Settings → API Keys**, copy the project URL and the **publishable** key. Do not use a secret/service-role key in this website.
-3. Copy `.env.example` to `.env.local` and fill in those two values.
-4. Run `npm install` then `npm run dev`; open the local address shown by Next.js.
-5. Create your own login first. In Supabase SQL Editor, run the final one-time admin update in `supabase/schema.sql`, replacing `YOUR_EMAIL_HERE` with your email.
-6. In the app's **Admin** tab, add teacher stocks, award Jeff Bucks, edit accounts, and manage holdings. Overall admins can appoint regular admins in the app; appoint overall admins only in Supabase by setting their profile role to `superadmin`.
+## Features
 
-New accounts start at 0 Jeff Bucks so awards stay teacher controlled. If Supabase email confirmation is enabled, students confirm their email before signing in.
+- Supabase email/password sign-in and student, teacher, admin, and overall-admin roles.
+- A simulated teacher-stock market. Prices respond to student trades.
+- D.Coin, a read-only index that tracks the average change in active teacher stocks.
+- Classroom prizes that students can buy with JB and staff can mark redeemed.
+- Teacher/admin JB awards and admin account, balance, stock, and prize controls.
+- A writing activity with 35 original passages, human grading, student feedback, and up to five submissions per day.
+- Notifications, student portfolios, editable welcome/help text, and private app feedback for overall admins.
+- Overall-admin branding controls for the app name, logo letters, currency and market-index names, and visible role labels. Admins can rename teacher stocks and their symbols without changing stock IDs or holdings.
+- Light/dark appearance settings, including a device-following System option.
 
-## 2. Set up the English writing activity
+## Pages and roles
 
-Run `supabase/critical_thinking_activity.sql` in Supabase SQL Editor after the existing setup scripts. Students can choose from five prompts and submit up to five responses per day. Teachers and admins review them in the **Grade writing** tab and leave a comment. Scores adjust JB by rubric: 0 = −10, 1 = −5, 2 = 0, 3 = +5, and 4 = +10. Balances can go below zero so score deductions are applied in full. Students see scores, comments, and their own past work in **Notifications**; teachers/admins can review all submissions and grading history. No external AI service or extra API key is used.
+| Page | Who can use it | Purpose |
+| --- | --- | --- |
+| `/home` | Signed-in users | Welcome page and page guide. The root `/` redirects here. |
+| `/market` | Students and admins | Browse teacher stocks and classroom prizes. Teachers are redirected away. |
+| `/my-portfolio` | Students and admins | View owned shares, prizes, recent activity, and writing history. |
+| `/english-challenge` | Students and admins | Read a passage and submit a written response for human grading. |
+| `/profile` | Signed-in users | Customize profile and theme, and send app feedback. |
+| `/notifications` | Signed-in users | Read writing results or open staff grading work. |
+| `/grade-writing` | Teachers and admins | Review and grade student writing. |
+| `/admin` | Admins and overall admins | Manage users, JB, stocks, and prizes. Some controls are overall-admin-only. |
+| `/add-jb` | Teachers and overall admins | Award JB to a student. Teachers do not have access to the market or portfolios. |
 
-## 3. Put it on Vercel
+The app redirects users away from pages their role cannot access. Database permissions are enforced by Supabase policies and functions as well as the app interface.
 
-Import this folder as a new Vercel project. Add `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` under **Project Settings → Environment Variables**, then deploy. Redeploy after changing environment variables.
+## Requirements
 
-## How the MVP works
+- Node.js and npm.
+- A Supabase project.
+- A Vercel account if you want to deploy the app with Vercel.
 
-- Teacher stocks start at the admin-set price. Each whole share bought raises its quote by 0.5%; each share sold lowers it by 0.5%, with a JB 0.10 floor. Trades execute at the post-trade quote, so each trade includes the price movement it causes. D.Coin is a read-only market index, not an investable asset.
-- D.Coin is a read-only classroom index. Its quote is JB 100 times the average current-to-starting price ratio of active teacher stocks.
-- Supabase database functions apply trades and awards atomically. Row Level Security blocks direct browser edits to balances, holdings, transactions, and prices.
-- Supabase Realtime refreshes market quotes for signed-in users. Personal balances and activity refresh for the affected account.
+## Set up a new Supabase project
 
-## Before inviting students
+Use a new project for a new installation. In the Supabase Dashboard, open **SQL Editor** and run these files in order, one at a time:
 
-Review Supabase **Authentication → URL Configuration** and set the deployed Vercel domain as the Site URL/allowed redirect URL. Keep account recovery enabled for your chosen login method. Check your school's policies before collecting student email addresses, and use school-approved accounts.
+1. `supabase/schema.sql`
+2. `supabase/admin_controls.sql`
+3. `supabase/remove_bucks.sql`
+4. `supabase/delete_teacher.sql`
+5. `supabase/stock_liquidation.sql`
+6. `supabase/user_admin_and_profiles.sql`
+7. `supabase/trade_slippage_remove_dcoin.sql`
+8. `supabase/teacher_roles_and_prizes.sql`
+9. `supabase/critical_thinking_activity.sql`
+10. `supabase/app_help_feedback.sql`
+11. `supabase/more_critical_thinking_prompts.sql`
+12. `supabase/app_branding_and_stock_names.sql`
 
+**Important:** These are setup and migration scripts, not a single script to rerun every time. In particular, `user_admin_and_profiles.sql` promotes existing `admin` accounts to overall admins when it runs. On an existing database, back it up and run only the migration you need; do not blindly rerun the full list. Read each file’s comments before applying it to an existing project.
+
+After running the SQL files:
+
+1. Create your own account in the app.
+2. In the Supabase SQL Editor, use the one-time admin update at the bottom of `supabase/schema.sql`. Replace `YOUR_EMAIL_HERE` with the email used for your account, then run that statement. This makes that account an overall admin (`superadmin`).
+3. Sign out and back in if the new role does not appear immediately.
+4. Remove or rename the sample teacher stocks before inviting students.
+
+New signups receive the `student` role. Overall admins can assign teacher and regular-admin roles in the app. Only an overall admin should assign another overall-admin role, using Supabase.
+
+The final two scripts add 30 original writing challenges (35 total) and branding/stock-name controls. Run the branding migration after `user_admin_and_profiles.sql`, because it uses the admin permission functions from that script. The prompt script is safe to run again and keeps existing submissions. Display role names are customizable labels only; the underlying role names and their permissions stay fixed.
+
+After deployment, an overall admin can open **Admin → App names and role labels** to customize branding and role labels. Admins can edit a teacher stock's displayed name and symbol under **Manage teacher stocks**; this preserves its ID, price history, and student holdings.
+
+## Configure the app
+
+1. Copy `.env.example` to `.env.local` in the project root.
+2. In Supabase, open **Project Settings → API Keys** and copy the project URL and publishable key into `.env.local`:
+
+   ```dotenv
+   NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
+   NEXT_PUBLIC_SUPABASE_ANON_KEY=your-supabase-publishable-key
+   ```
+
+3. Install dependencies and start the local app:
+
+   ```bash
+   npm ci
+   npm run dev
+   ```
+
+4. Open the local URL printed by Next.js, usually `http://localhost:3000`.
+
+The `NEXT_PUBLIC_` values are sent to the browser, so only use the Supabase project URL and its publishable/anon key here. **Never put a Supabase secret or service-role key in this app, `.env.example`, or any `NEXT_PUBLIC_` variable.** The database must have the included Row Level Security policies and functions configured.
+
+To make a production build locally, run:
+
+```bash
+npm run build
+```
+
+There is no automated test script configured in this starter project yet.
+
+## Deploy to Vercel
+
+1. Push the repository to GitHub and import it into Vercel.
+2. In Vercel project settings, add `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` using the same values as your local `.env.local`.
+3. Deploy, then set the deployed domain in Supabase **Authentication → URL Configuration** as the site URL and an allowed redirect URL.
+4. Redeploy after changing Vercel environment variables.
+
+Do not commit `.env.local` or other environment files. `.gitignore` excludes them; `.env.example` is the safe template to commit.
+
+## Classroom privacy and use
+
+The app stores account email addresses, display names, balances, holdings, transactions, writing submissions, grading comments, and app feedback in the connected Supabase project. Use accounts and data approved by the school or project owner. Ask students not to include private information in writing submissions. Review the school’s privacy and technology rules before inviting students. This project does not claim to meet any particular school or legal privacy standard.
+
+## Security
+
+See [SECURITY.md](SECURITY.md) for security reporting and key-handling notes. Do not post credentials, student information, or other private details in public issues.
+
+## License
+
+This project is licensed under the MIT License. See [LICENSE](LICENSE) for the full text. You may use, copy, modify, and share the project, including for commercial use, as long as copies include the copyright and license notice.

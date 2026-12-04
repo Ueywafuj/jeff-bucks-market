@@ -2,6 +2,8 @@
 -- Existing manually appointed admins become overall admins. Overall admins can
 -- appoint regular admins; regular admins can manage the classroom market/users,
 -- but cannot grant or remove administrator access.
+-- WARNING: this migration promotes every profile currently having role='admin'
+-- to 'superadmin'. Do not rerun it after assigning regular admins in the app.
 
 alter table public.profiles add column if not exists avatar_color text not null default '#216a51';
 alter table public.profiles drop constraint if exists profiles_role_check;
