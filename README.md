@@ -29,6 +29,7 @@ This repository contains the application source and Supabase SQL setup scripts. 
 | `/grade-writing` | Teachers and admins | Review and grade student writing. |
 | `/admin` | Admins and overall admins | Manage users, JB, stocks, and prizes. Some controls are overall-admin-only. |
 | `/add-jb` | Teachers and overall admins | Award JB to a student. Teachers do not have access to the market or portfolios. |
+| `/legacy` | Anyone | Explore two offline demos of earlier student-facing problems and what changed. No real accounts or balances are used. |
 
 The app redirects users away from pages their role cannot access. Database permissions are enforced by Supabase policies and functions as well as the app interface.
 
